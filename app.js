@@ -13,7 +13,9 @@ let DATA, BY_ID = {}, S;
 
 /* ---------------------------------------------------------------- estado */
 function defaults() {
-  return { cfg: { per: 5, perNorma: {}, hl: true, hour: 19 }, seen: {}, today: null, streak: { last: null, n: 0 }, tipDismissed: false };
+  // cal: added = día en que confirmó que lo añadió al calendario; ask = si seguir preguntando; last = último día que se le preguntó
+  return { cfg: { per: 5, perNorma: {}, hl: true, hour: 19 }, seen: {}, today: null, streak: { last: null, n: 0 }, tipDismissed: false,
+    cal: { added: null, ask: true, last: null } };
 }
 function load() {
   try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.cfg) return Object.assign(defaults(), o, { cfg: Object.assign(defaults().cfg, o.cfg) }); } catch (e) {}
@@ -156,8 +158,9 @@ function openSettings() {
     <textarea id="subTxt" readonly hidden></textarea>
     <div class="btns" id="subBtns" hidden><button class="big sec" id="btnCopy">Copiar suscripción</button></div>
     <p>Alternativa sin servidor: un evento diario en tu calendario.</p>
+    <p>${S.cal.added ? '✅ Marcaste el recordatorio como añadido el ' + S.cal.added + '.' : 'Aún no has confirmado el recordatorio en el calendario.'}</p>
     <div class="row"><span>Hora del recordatorio</span><input type="number" min="0" max="23" id="hour" value="${S.cfg.hour}"></div>
-    <div class="btns"><button class="big sec" id="btnIcs">Descargar recordatorio (.ics)</button></div>
+    <div class="btns"><button class="big sec" id="btnIcs">Descargar recordatorio (.ics)</button><button class="big sec" id="btnCalAsk">Volver a preguntarme</button></div>
 
     <h3>Copia de seguridad</h3>
     <p>Tu progreso se guarda solo en este dispositivo.</p>
@@ -177,6 +180,7 @@ function openSettings() {
   };
   $('#btnCopy').onclick = () => { const t = $('#subTxt'); t.select(); navigator.clipboard.writeText(t.value).then(() => alert('Copiado.')); };
   $('#btnIcs').onclick = downloadIcs;
+  $('#btnCalAsk').onclick = () => { S.cal = { added: null, ask: true, last: null }; save(); d.close(); askCalendar(); };
   $('#btnExp').onclick = () => navigator.clipboard.writeText(JSON.stringify(S)).then(() => alert('Progreso copiado al portapapeles.'));
   $('#btnImp').onclick = () => {
     const txt = prompt('Pega aquí el progreso copiado:'); if (!txt) return;
@@ -210,6 +214,43 @@ function downloadIcs() {
 }
 $('#btnMenu').onclick = openSettings;
 
+/* ------------------------------------------- pregunta del recordatorio diario */
+// La web NO puede leer tu calendario: no sabe si el .ics está añadido. Solo recuerda lo que tú le dices aquí.
+function maybeAskCalendar() {
+  const c = S.cal;
+  if (c.added || !c.ask || c.last === today()) return;      // ya añadido, «no volver a preguntar», o ya preguntado hoy
+  askCalendar();
+}
+function askCalendar(step2) {
+  const d = $('#calAsk');
+  if (!step2) {
+    d.innerHTML = `<div class="dlg askbox">
+      <div class="big-emoji">⏰</div>
+      <h3>¿Quieres que se te recuerde repasar cada día?</h3>
+      <p>Te añado un evento diario con alarma a tu calendario.</p>
+      <div class="row"><span>¿A qué hora?</span><input type="number" min="0" max="23" id="calHour" value="${S.cfg.hour}"></div>
+      <div class="btns"><button class="big" id="calYes">Sí, recuérdamelo</button><button class="big sec" id="calNo">No</button></div>
+      <label class="chk"><input type="checkbox" id="calAgain" checked> Volver a mostrar este mensaje</label>
+    </div>`;
+    $('#calYes').onclick = () => {
+      S.cfg.hour = Math.max(0, Math.min(23, +$('#calHour').value || 0)); save();
+      downloadIcs(); askCalendar(true);
+    };
+    $('#calNo').onclick = () => { S.cal.ask = $('#calAgain').checked; S.cal.last = today(); save(); d.close(); };
+  } else {
+    d.innerHTML = `<div class="dlg askbox">
+      <div class="big-emoji">📅</div>
+      <h3>Ábrelo y acepta «Añadir al calendario»</h3>
+      <p>Se ha descargado <b>repaso-temario.ics</b> (aviso diario a las ${pad(S.cfg.hour)}:00). La app no puede ver tu calendario, así que dime tú si ya está.</p>
+      <div class="btns"><button class="big" id="calDone">Ya lo añadí</button><button class="big sec" id="calAgain2">Descargar otra vez</button><button class="big sec" id="calLater">Luego</button></div>
+    </div>`;
+    $('#calDone').onclick = () => { S.cal.added = today(); S.cal.ask = false; save(); d.close(); };
+    $('#calAgain2').onclick = downloadIcs;
+    $('#calLater').onclick = () => { S.cal.last = today(); save(); d.close(); };
+  }
+  if (!d.open) d.showModal();
+}
+
 /* -------------------------------------------------------------- arranque */
 (async function init() {
   S = load();
@@ -219,6 +260,7 @@ $('#btnMenu').onclick = openSettings;
   } catch (e) { $('#view').innerHTML = '<div class="card center"><h2>Sin datos</h2><p>No pude cargar los artículos. Abre la app con conexión una vez.</p></div>'; return; }
   DATA.arts.forEach(a => BY_ID[a.id] = a);
   render();
+  setTimeout(maybeAskCalendar, 400);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 })();
 })();

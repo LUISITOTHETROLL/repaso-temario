@@ -1,5 +1,5 @@
 /* Service worker: funciona sin conexión y recibe los avisos push. */
-const V = 'repaso-v1';
+const V = 'repaso-v2';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'data/articulos.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
