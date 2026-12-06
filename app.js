@@ -198,7 +198,9 @@ async function enablePush() {
   } catch (e) { msg.textContent = '⚠️ ' + e.message; }
 }
 function downloadIcs() {
-  const h = pad(S.cfg.hour), now = new Date(), st = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}T${h}0000`;
+  const now = new Date(), h = pad(S.cfg.hour), first = new Date(now);
+  if (now.getHours() >= S.cfg.hour) first.setDate(first.getDate() + 1);   // si la hora de hoy ya pasó, empieza mañana
+  const st = `${first.getFullYear()}${pad(first.getMonth() + 1)}${pad(first.getDate())}T${h}0000`;
   const url = location.href.split('#')[0];
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//repaso-temario//ES', 'BEGIN:VEVENT', `UID:repaso-${Date.now()}@temario`,
     `DTSTAMP:${now.toISOString().replace(/[-:]|\.\d{3}/g, '')}`, `DTSTART:${st}`, 'DURATION:PT20M', 'RRULE:FREQ=DAILY',
